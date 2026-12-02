@@ -1027,6 +1027,15 @@
   }
 
   /**
+   * Para importes que el servidor puede no mandar: si el rol no tiene ver_montos_ventas,
+   * esas claves vienen borradas. Hay que distinguirlo de un 0 real —
+   * formatearNumeroMoneda(undefined) da "0" y parecería un monto de verdad.
+   */
+  function formatearMontoOculto(valor) {
+    return (valor === undefined || valor === null) ? '—' : formatearNumeroMoneda(valor);
+  }
+
+  /**
    * Convierte un <input> de plata en "moneda": muestra con puntos de miles y coma
    * decimal en reposo, y el número pelado (sin separadores) mientras se escribe,
    * para que no se peleen el cursor y el formateo. Se puede llamar varias veces
@@ -1146,21 +1155,20 @@
     document.querySelectorAll('.config-panel').forEach(function (p) {
       p.classList.toggle('activo', p.id === 'configPanel-' + id);
     });
-    if (id === 'bitacora' && !estado.bitacoraCargada) {
-      estado.bitacoraCargada = true;
+    // Se recarga cada vez que se entra a la pestaña, igual que Administración. Antes se
+    // cacheaba con banderas estado.XCargado y la pantalla se quedaba con la foto vieja: si
+    // alguien tocaba la planilla con la pestaña ya abierta, los números no coincidían y
+    // parecía un bug del CRM. Son consultas chicas, no vale la pena cachearlas.
+    if (id === 'bitacora') {
       estado.bitacoraDesdeFila = 0;
       cargarBitacora(true);
-    } else if (id === 'usuarios' && !estado.usuariosCargado) {
-      estado.usuariosCargado = true;
+    } else if (id === 'usuarios') {
       cargarUsuarios();
-    } else if (id === 'permisos' && !estado.permisosCargado) {
-      estado.permisosCargado = true;
+    } else if (id === 'permisos') {
       cargarPermisos();
-    } else if (id === 'parametros' && !estado.parametrosCargado) {
-      estado.parametrosCargado = true;
+    } else if (id === 'parametros') {
       cargarParametros();
-    } else if (id === 'paquetes' && !estado.paquetesCargado) {
-      estado.paquetesCargado = true;
+    } else if (id === 'paquetes') {
       cargarPaquetes();
     }
   }
@@ -2901,7 +2909,7 @@
         tarjetas.map(function (v) {
           return '<div class="tarjeta" draggable="true" data-id="' + escaparHtml(v.id_venta) + '" style="cursor:pointer;padding:8px;margin-bottom:8px">' +
             '<strong>' + escaparHtml(v.cliente_nombre || v.id_venta) + '</strong>' + (esVerdadero(v.anulado) ? ' <span class="pill">Anulada</span>' : '') + '<br>' +
-            '<span class="placeholder">' + escaparHtml(v.moneda) + ' ' + formatearNumeroMoneda(v.total) + ' — saldo ' + formatearNumeroMoneda(v.saldo) + '</span>' +
+            '<span class="placeholder">' + escaparHtml(v.moneda) + ' ' + formatearMontoOculto(v.total) + ' — saldo ' + formatearMontoOculto(v.saldo) + '</span>' +
             '</div>';
         }).join('') +
         '</div>';
