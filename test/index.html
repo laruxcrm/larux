@@ -146,7 +146,10 @@
 
   main { max-width: 1400px; margin: 0 auto; padding: 16px; }
   /* Formularios angostos (más legibles); el tablero de Ventas usa todo el ancho disponible. */
-  #vistaSoporte .tarjeta:not(#tablaAtenciones), #vistaClientes, #vistaFormVenta .tarjeta {
+  /* Los formularios largos (atención, consulta de venta, gasto) usan todo el ancho y se
+     parten en columnas — antes estaban limitados a 640px y había que scrolear muchísimo.
+     Lo que no es formulario (ficha de cliente) se mantiene angosto para que se lea bien. */
+  #vistaClientes {
     max-width: 640px;
   }
   .vista { }
@@ -360,6 +363,8 @@
       <h3 id="tituloFormAtencion">Nueva atención</h3>
       <div class="tarjeta">
         <input type="hidden" id="atId" value="">
+        <div class="form-dos-columnas">
+          <div>
 
         <label>Cliente</label>
         <div style="position:relative">
@@ -384,6 +389,9 @@
         <select id="campoSimulador"><option value="">— Seleccionar —</option></select>
         <label>Detalles</label>
         <textarea id="campoDetalles" rows="3" style="width:100%;padding:8px;margin:6px 0 12px;border:1px solid var(--borde);border-radius:6px;background:var(--fondo-panel);color:var(--texto)"></textarea>
+
+          </div>
+          <div>
 
         <div id="bloqueLicenciaSimPrep" class="oculto">
           <h4>Licencia</h4>
@@ -451,6 +459,9 @@
         <input type="file" id="campoReintegroArchivo" accept="image/*,application/pdf">
         <input type="hidden" id="campoReintegroComprobanteUrl">
         <p id="estadoReintegroArchivo" class="placeholder"></p>
+
+          </div>
+        </div>
 
         <p id="avisoMontosBloqueados" class="error oculto">Esta atención ya está Liquidada: los montos no se pueden editar (hay que desliquidarla primero, eso se hace desde Administración).</p>
 
@@ -521,21 +532,27 @@
       <div class="tarjeta">
         <input type="hidden" id="ventaId">
 
-        <label>Cliente</label>
-        <div style="position:relative">
-          <input id="ventaCliente" placeholder="Nombre del cliente" autocomplete="off">
-          <div id="resultadosClienteVenta" class="oculto" style="position:absolute;top:100%;left:0;right:0;z-index:15;background:var(--fondo-panel);border:1px solid var(--borde);border-radius:8px;max-height:200px;overflow-y:auto"></div>
+        <div class="form-dos-columnas">
+          <div>
+            <label>Cliente</label>
+            <div style="position:relative">
+              <input id="ventaCliente" placeholder="Nombre del cliente" autocomplete="off">
+              <div id="resultadosClienteVenta" class="oculto" style="position:absolute;top:100%;left:0;right:0;z-index:15;background:var(--fondo-panel);border:1px solid var(--borde);border-radius:8px;max-height:200px;overflow-y:auto"></div>
+            </div>
+            <label>Teléfono</label>
+            <input id="ventaTelefono" placeholder="Teléfono">
+            <label>Etapa</label>
+            <select id="ventaEtapa"></select>
+          </div>
+          <div>
+            <label>Origen</label>
+            <input id="ventaOrigen" placeholder="Ej: Instagram, referido...">
+            <label>Producto de interés</label>
+            <input id="ventaProductoInteres" placeholder="Ej: Simulador 3DOF">
+            <label>Próximo seguimiento</label>
+            <input id="ventaProximoSeguimiento" type="date">
+          </div>
         </div>
-        <label>Teléfono</label>
-        <input id="ventaTelefono" placeholder="Teléfono">
-        <label>Etapa</label>
-        <select id="ventaEtapa"></select>
-        <label>Origen</label>
-        <input id="ventaOrigen" placeholder="Ej: Instagram, referido...">
-        <label>Producto de interés</label>
-        <input id="ventaProductoInteres" placeholder="Ej: Simulador 3DOF">
-        <label>Próximo seguimiento</label>
-        <input id="ventaProximoSeguimiento" type="date">
 
         <h4>Ítems del presupuesto</h4>
         <div id="encabezadoItemsVenta" class="oculto placeholder" style="display:flex;gap:6px;flex-wrap:wrap;padding:0 8px;font-size:12px">
@@ -553,22 +570,27 @@
         </div>
         <button class="secundario" id="btnAgregarItemLibre">+ Agregar ítem</button>
 
-        <h4>Descuento general</h4>
-        <select id="ventaDescuentoTipo"><option value="">Sin descuento</option><option value="pct">Porcentaje</option><option value="fijo">Monto fijo</option></select>
-        <input id="ventaDescuentoValor" type="text" placeholder="0">
+        <div class="form-dos-columnas">
+          <div>
+            <h4>Descuento general</h4>
+            <select id="ventaDescuentoTipo"><option value="">Sin descuento</option><option value="pct">Porcentaje</option><option value="fijo">Monto fijo</option></select>
+            <input id="ventaDescuentoValor" type="text" placeholder="0">
 
-        <h4>Extras (recargos)</h4>
-        <div id="listaExtrasVenta"></div>
-        <button class="secundario" id="btnAgregarExtra">+ Agregar extra</button>
-
-        <h4>Moneda e IVA</h4>
-        <select id="ventaMoneda"><option value="ARS">ARS</option><option value="USD">USD</option></select>
-        <input id="ventaCotizacion" type="number" min="0" placeholder="Cotización (si es USD)">
-        <select id="ventaTipoCambio"><option value="Oficial">Oficial</option><option value="Blue">Blue</option></select>
-        <label>IVA %</label>
-        <input id="ventaIvaPct" type="number" min="0" value="21">
-        <label>Validez del presupuesto (días)</label>
-        <input id="ventaValidezDias" type="number" min="0">
+            <h4>Extras (recargos)</h4>
+            <div id="listaExtrasVenta"></div>
+            <button class="secundario" id="btnAgregarExtra">+ Agregar extra</button>
+          </div>
+          <div>
+            <h4>Moneda e IVA</h4>
+            <select id="ventaMoneda"><option value="ARS">ARS</option><option value="USD">USD</option></select>
+            <input id="ventaCotizacion" type="number" min="0" placeholder="Cotización (si es USD)">
+            <select id="ventaTipoCambio"><option value="Oficial">Oficial</option><option value="Blue">Blue</option></select>
+            <label>IVA %</label>
+            <input id="ventaIvaPct" type="number" min="0" value="21">
+            <label>Validez del presupuesto (días)</label>
+            <input id="ventaValidezDias" type="number" min="0">
+          </div>
+        </div>
 
         <div class="tarjeta" id="previaCalculo"></div>
 
@@ -633,7 +655,6 @@
       <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap">
         <button class="secundario" id="btnTabCompras">Gastos</button>
         <button class="secundario" id="btnTabProveedores">Proveedores</button>
-        <button class="secundario" id="btnTabPedidos">Pedidos</button>
         <button class="secundario" id="btnTabLiquidaciones">Liquidaciones</button>
         <button class="secundario" id="btnTabIva">IVA</button>
         <button class="secundario" id="btnTabAvisos">Avisos</button>
@@ -658,7 +679,7 @@
               <label>Fecha</label>
               <input id="compraFecha" type="date">
               <label>Tipo de comprobante</label>
-              <select id="compraTipoComprobante"><option value="">— Tipo —</option><option value="A">A</option><option value="B">B</option><option value="E (Exportación)">E (Exportación)</option></select>
+              <select id="compraTipoComprobante"><option value="">— Tipo —</option><option value="A">A</option><option value="B">B</option><option value="E (Exportación)">E (Exportación)</option><option value="Otro">Otro</option></select>
               <label>Número</label>
               <input id="compraNro" placeholder="Número de comprobante">
               <label>Categoría</label>
@@ -669,12 +690,19 @@
               <input id="compraIvaPct" type="number" min="0" value="21">
             </div>
             <div>
-              <h5>Percepciones (opcional)</h5>
-              <div id="listaPercepciones"></div>
-              <button class="secundario" id="btnAgregarPercepcion">+ Agregar percepción</button>
+              <!-- Percepciones, Moneda y Vencimiento quedan ocultos a pedido del usuario (03/12/2026):
+                   hoy no se usan, pero el circuito sigue entero por si se retoman. Moneda queda fija
+                   en ARS y Vencimiento vacío; no se borró nada del backend ni de la planilla. -->
+              <div class="oculto">
+                <h5>Percepciones (opcional)</h5>
+                <div id="listaPercepciones"></div>
+                <button class="secundario" id="btnAgregarPercepcion">+ Agregar percepción</button>
+              </div>
               <div class="tarjeta" id="previaTotalCompra"></div>
-              <label>Moneda</label>
-              <select id="compraMoneda"><option value="ARS">ARS</option><option value="USD">USD</option></select>
+              <div class="oculto">
+                <label>Moneda</label>
+                <select id="compraMoneda"><option value="ARS">ARS</option><option value="USD">USD</option></select>
+              </div>
               <label>Estado</label>
               <select id="compraEstado"><option>Pagada</option><option>Pago parcial</option><option>Pendiente</option></select>
               <div id="bloqueMontoPagadoCompra" class="oculto">
@@ -685,8 +713,10 @@
                 <label>Medio de pago</label>
                 <select id="compraMedioPago"><option value="">— Medio de pago —</option></select>
               </div>
-              <label>Vencimiento</label>
-              <input id="compraVencimiento" type="date">
+              <div class="oculto">
+                <label>Vencimiento</label>
+                <input id="compraVencimiento" type="date">
+              </div>
               <label>ID de venta (costo por venta, opcional)</label>
               <input id="compraIdVenta" placeholder="Ej: V-0001">
               <label>Comprobante</label>
@@ -707,6 +737,10 @@
         <div id="tablaProveedores">Cargando…</div>
       </div>
 
+      <!-- Pedidos salió de la interfaz el 03/12/2026: en la práctica se superponía con
+           Ventas. Este bloque queda sin pestaña que lo abra (y su JS tampoco se llama), pero
+           no se borró para poder reactivarlo con un solo botón. Los datos y las acciones del
+           servidor siguen intactos. -->
       <div id="tabPedidos" class="oculto">
         <div class="tarjeta">
           <h4 id="tituloFormPedido">Nuevo pedido</h4>
@@ -2016,7 +2050,6 @@
     document.getElementById('btnVerMiCuenta').addEventListener('click', cargarMiCuenta);
     document.getElementById('btnTabCompras').addEventListener('click', function () { mostrarTabAdministracion('compras'); });
     document.getElementById('btnTabProveedores').addEventListener('click', function () { mostrarTabAdministracion('proveedores'); });
-    document.getElementById('btnTabPedidos').addEventListener('click', function () { mostrarTabAdministracion('pedidos'); });
     document.getElementById('btnTabLiquidaciones').addEventListener('click', function () { mostrarTabAdministracion('liquidaciones'); });
     document.getElementById('btnTabIva').addEventListener('click', function () { mostrarTabAdministracion('iva'); });
     document.getElementById('btnTabAvisos').addEventListener('click', function () { mostrarTabAdministracion('avisos'); });
@@ -2324,7 +2357,6 @@
     document.querySelectorAll('[data-ir-a-venta]').forEach(function (item) {
       item.addEventListener('click', function () {
         var ev = estado.proximosEventos[Number(item.dataset.irAVenta)];
-        if (ev.tipo === 'Pedido') { mostrarVista('administracion'); mostrarTabAdministracion('pedidos'); return; }
         cargarCatalogoSiFalta();
         abrirVentaExistente(ev.id_venta);
       });
@@ -2334,8 +2366,6 @@
         var dia = Number(celda.dataset.diaCalendario);
         var eventosDia = (r.eventosDelMes.eventos || []).filter(function (e) { return e.dia === dia; });
         if (eventosDia.length === 0) return;
-        var hayVentas = eventosDia.some(function (e) { return e.tipo !== 'Pedido'; });
-        if (!hayVentas) { mostrarVista('administracion'); mostrarTabAdministracion('pedidos'); return; }
         cargarCatalogoSiFalta();
         if (eventosDia.length === 1) abrirVentaExistente(eventosDia[0].id_venta);
         else mostrarVista('ventas');
@@ -3496,12 +3526,11 @@
   // ==== Administración (Paso 6) ====
 
   function mostrarTabAdministracion(tab) {
-    ['compras', 'proveedores', 'pedidos', 'liquidaciones', 'iva', 'avisos'].forEach(function (t) {
+    ['compras', 'proveedores', 'liquidaciones', 'iva', 'avisos'].forEach(function (t) {
       mostrar('tab' + t.charAt(0).toUpperCase() + t.slice(1), t === tab);
     });
     if (tab === 'compras') { llenarSelect('compraMedioPago', estado.config.medios_pago); cargarCompras(); }
     else if (tab === 'proveedores') cargarProveedores();
-    else if (tab === 'pedidos') cargarPedidos();
     else if (tab === 'liquidaciones') cargarPersonalParaLiquidar();
     else if (tab === 'iva') prepararFormularioIva();
     else if (tab === 'avisos') { cargarAvisos(); cargarNotificacionesAvisos(); }
@@ -3573,8 +3602,11 @@
     var iva = neto * ivaPct / 100;
     var totalPercepciones = estado.compraActual.percepciones.reduce(function (s, p) { return s + (Number(p.monto) || 0); }, 0);
     var total = neto + iva + totalPercepciones;
+    // Percepciones solo se nombra si hay alguna: el bloque está oculto, así que mostrar
+    // "Percepciones: 0" sería ruido sobre algo que la pantalla ni siquiera ofrece cargar.
     document.getElementById('previaTotalCompra').innerHTML =
-      '<div>Neto: ' + formatearNumeroMoneda(neto) + ' | IVA: ' + formatearNumeroMoneda(iva) + ' | Percepciones: ' + formatearNumeroMoneda(totalPercepciones) + '</div>' +
+      '<div>Neto: ' + formatearNumeroMoneda(neto) + ' | IVA: ' + formatearNumeroMoneda(iva) +
+      (totalPercepciones ? ' | Percepciones: ' + formatearNumeroMoneda(totalPercepciones) : '') + '</div>' +
       '<div><strong>Total: ' + formatearNumeroMoneda(total) + '</strong></div>';
   }
 
@@ -3747,10 +3779,63 @@
       if (!r.ok) { contenedor.innerHTML = '<p class="error">' + escaparHtml(r.detalle || r.error) + '</p>'; return; }
       estado.proveedores = r.datos.proveedores;
       if (estado.proveedores.length === 0) { contenedor.innerHTML = '<p class="placeholder">Sin proveedores todavía.</p>'; return; }
-      contenedor.innerHTML = '<table><tr><th>Proveedor</th><th>Rubro</th><th>Total comprado</th><th>Deuda</th></tr>' +
+      contenedor.innerHTML = '<p class="placeholder">Tocá un proveedor para ver todos sus gastos cargados.</p>' +
+        '<table><tr><th>Proveedor</th><th>Rubro</th><th>Total comprado</th><th>Deuda</th></tr>' +
         estado.proveedores.map(function (p) {
-          return '<tr><td>' + escaparHtml(p.nombre) + '</td><td>' + escaparHtml(p.rubro) + '</td><td>' + formatearNumeroMoneda(p.total_comprado) + '</td><td>' + formatearNumeroMoneda(p.deuda) + '</td></tr>';
+          return '<tr class="fila-proveedor" data-id="' + escaparHtml(p.id_proveedor) + '" style="cursor:pointer">' +
+            '<td><strong>' + escaparHtml(p.nombre) + '</strong></td><td>' + escaparHtml(p.rubro) + '</td>' +
+            '<td>' + formatearNumeroMoneda(p.total_comprado) + '</td>' +
+            '<td>' + (p.deuda > 0 ? '<span class="pill-saldo">' + formatearNumeroMoneda(p.deuda) + '</span>' : formatearNumeroMoneda(p.deuda)) + '</td></tr>';
+        }).join('') + '</table>' +
+        '<div id="detalleGastosProveedor"></div>';
+
+      contenedor.querySelectorAll('.fila-proveedor').forEach(function (fila) {
+        fila.addEventListener('click', function () { mostrarGastosDeProveedor(fila.dataset.id); });
+      });
+    });
+  }
+
+  /**
+   * Gastos de un proveedor. Se compra siempre a los mismos, así que tener que ir a la
+   * pestaña de Gastos y buscar a mano era el camino largo (pedido del 03/12/2026).
+   * Reusa `listarCompras` y filtra en el navegador: no agrega una llamada nueva al servidor.
+   */
+  function mostrarGastosDeProveedor(idProveedor) {
+    var caja = document.getElementById('detalleGastosProveedor');
+    var proveedor = estado.proveedores.filter(function (p) { return p.id_proveedor === idProveedor; })[0];
+    if (!proveedor) return;
+    caja.innerHTML = '<p class="placeholder">Cargando gastos de ' + escaparHtml(proveedor.nombre) + '…</p>';
+
+    function pintar() {
+      var gastos = (estado.compras || []).filter(function (c) { return c.id_proveedor === idProveedor; })
+        .sort(function (a, b) { return new Date(b.fecha) - new Date(a.fecha); });
+
+      var html = '<h4>Gastos de ' + escaparHtml(proveedor.nombre) + '</h4>';
+      if (gastos.length === 0) {
+        caja.innerHTML = html + '<p class="placeholder">Todavía no hay gastos cargados a este proveedor.</p>';
+        return;
+      }
+      html += '<table><tr><th>Fecha</th><th>Comprobante</th><th>Categoría</th><th>Total</th><th>Pagado</th><th>Saldo</th><th>Estado</th></tr>' +
+        gastos.map(function (c) {
+          var anulado = esVerdadero(c.anulado);
+          return '<tr style="opacity:' + (anulado ? '0.5' : '1') + '">' +
+            '<td>' + formatearFechaHora(c.fecha) + '</td>' +
+            '<td>' + escaparHtml((c.tipo_comprobante || '') + ' ' + (c.nro || '')) + '</td>' +
+            '<td>' + escaparHtml(c.categoria) + '</td>' +
+            '<td>' + formatearNumeroMoneda(c.total) + '</td>' +
+            '<td>' + formatearNumeroMoneda(c.pagado) + '</td>' +
+            '<td>' + (c.saldo > 0 && !anulado ? '<span class="pill-saldo">' + formatearNumeroMoneda(c.saldo) + '</span>' : formatearNumeroMoneda(c.saldo)) + '</td>' +
+            '<td>' + (anulado ? '<span class="pill">Anulado</span>' : escaparHtml(c.estado)) + '</td></tr>';
         }).join('') + '</table>';
+      caja.innerHTML = html;
+    }
+
+    // La pestaña de Proveedores se puede abrir sin haber pasado por la de Gastos.
+    if (estado.compras) pintar();
+    else llamarApi('listarCompras').then(function (r) {
+      if (!r.ok) { caja.innerHTML = '<p class="error">' + escaparHtml(r.detalle || r.error) + '</p>'; return; }
+      estado.compras = r.datos.compras;
+      pintar();
     });
   }
 
@@ -4023,11 +4108,24 @@
     if (d.atenciones.length === 0) {
       html += '<p class="placeholder">Sin atenciones pendientes de liquidar.</p>';
     } else {
-      html += '<table><tr><th></th><th>Fecha</th><th>Cliente</th><th>Honorarios</th><th>Reintegros</th></tr>' +
+      // "Abonó el cliente" y "Cobertura" son el contexto que faltaba: sin ellos, quien
+      // liquida veía solo el monto de honorarios y no podía saber si la atención fue por
+      // garantía (el cliente no pagó nada) o un servicio cobrado. En los dos casos la
+      // empresa le debe los honorarios a quien atendió — la plata del cliente entra a la
+      // caja de Larux — así que el cálculo no cambia, cambia lo que se puede explicar.
+      html += '<p class="placeholder">La plata del cliente entra a la caja de Larux; los honorarios se liquidan igual, haya cobrado o no.</p>';
+      html += '<table><tr><th></th><th>Fecha</th><th>Cliente</th><th>Cobertura</th><th>Abonó el cliente</th><th>Honorarios</th><th>Reintegros</th></tr>' +
         d.atenciones.map(function (a) {
+          var reintegros = a.reintegro_movilidad + a.reintegro_repuestos;
+          var cobertura = a.cubierta_por === 'venta' ? 'Garantía de venta'
+            : a.cubierta_por === 'servicio' ? 'Garantía de servicio'
+            : a.cubierta_por === 'fuera_garantia' ? 'Fuera de garantía' : '—';
           return '<tr><td><input type="checkbox" class="chk-atencion" value="' + escaparHtml(a.id_atencion) + '" style="width:auto;margin:0"></td>' +
-            '<td>' + formatearFechaHora(a.fecha) + '</td><td>' + escaparHtml(a.cliente) + '</td><td>' + formatearNumeroMoneda(a.honorarios) + '</td>' +
-            '<td>' + formatearNumeroMoneda(a.reintegro_movilidad + a.reintegro_repuestos) + '</td></tr>';
+            '<td>' + formatearFechaHora(a.fecha) + '</td><td>' + escaparHtml(a.cliente) + '</td>' +
+            '<td>' + escaparHtml(cobertura) + '</td>' +
+            '<td>' + (a.abonado ? '<span class="pill-abono">' + formatearNumeroMoneda(a.abonado) + '</span>' : '<span class="placeholder">No abonó</span>') + '</td>' +
+            '<td>' + (a.honorarios ? '<span class="pill-honorarios" style="margin-left:0">' + formatearNumeroMoneda(a.honorarios) + '</span>' : '—') + '</td>' +
+            '<td>' + (reintegros ? '<span class="pill-reintegro" style="margin-left:0">' + formatearNumeroMoneda(reintegros) + '</span>' : '—') + '</td></tr>';
         }).join('') + '</table>';
     }
     if (d.adelantos_pendientes.length > 0) {
