@@ -490,7 +490,7 @@
         <h3>Ventas</h3>
         <div style="display:flex;align-items:center;gap:10px">
           <label style="display:inline-flex;align-items:center;gap:4px;font-size:13px;margin:0">
-            <input type="checkbox" id="chkMostrarPerdidas" style="width:auto;margin:0">Mostrar perdidas
+            <input type="checkbox" id="chkMostrarPerdidas" style="width:auto;margin:0">Mostrar anulados
           </label>
           <button id="btnNuevaVenta">+ Nueva consulta</button>
         </div>
@@ -566,7 +566,7 @@
         <div id="bloqueEntrega" class="oculto">
           <h4>Facturación y entrega</h4>
           <p id="estadoEntregaVenta" class="placeholder"></p>
-          <select id="ventaFacturaTipo"><option value="">— Tipo de factura —</option><option>A</option><option>B</option><option>C</option></select>
+          <select id="ventaFacturaTipo"><option value="">— Tipo de factura —</option><option>A</option><option>B</option><option>C</option><option>Otro</option></select>
           <input id="ventaFacturaNro" placeholder="Número de factura">
           <input id="ventaFacturaFecha" type="date">
           <select id="ventaFacturaEstado"><option>Pendiente de facturar</option><option>Facturada</option></select>
@@ -582,10 +582,10 @@
 
         <h5>Registrar un cobro recibido</h5>
         <p id="sugerenciaSena" class="placeholder"></p>
-        <select id="cobroTipo"><option>Seña</option><option>Cuota</option><option>Saldo</option></select>
+        <select id="cobroTipo"><option>Adelanto</option><option>Cuota</option><option>Saldo</option></select>
         <input id="cobroMonto" type="text" placeholder="Monto">
         <select id="cobroMedioPago"><option value="">— Medio de pago —</option></select>
-        <input id="cobroDetalle" placeholder="Detalle (ej: seña simulador 3DOF)">
+        <input id="cobroDetalle" placeholder="Detalle (ej: adelanto simulador 3DOF)">
         <input type="file" id="cobroArchivo" accept="image/*,application/pdf">
         <input type="hidden" id="cobroComprobanteUrl">
         <button class="secundario" id="btnRegistrarCobro">Registrar cobro</button>
@@ -737,6 +737,10 @@
         <input id="pagoLibrePeriodo" placeholder="Período (ej: 2026-10)">
         <button class="secundario" id="btnGuardarPagoLibre">Registrar pago</button>
         <p id="errorPagoLibre" class="error"></p>
+
+        <h4>Liquidaciones y pagos ya registrados</h4>
+        <p class="placeholder">Si elegís una persona arriba, se muestran solo los de ella.</p>
+        <div id="contenidoPagosPersonal"></div>
       </div>
 
       <div id="tabIva" class="oculto">
@@ -1942,7 +1946,10 @@
       pintarExtrasVenta();
     });
     document.getElementById('btnGuardarVenta').addEventListener('click', guardarVentaForm);
-    document.getElementById('ventaEtapa').addEventListener('change', actualizarTextoBotonGuardarVenta);
+    document.getElementById('ventaEtapa').addEventListener('change', function () {
+      actualizarTextoBotonGuardarVenta();
+      actualizarVisibilidadEntrega();
+    });
     document.getElementById('btnGenerarPdf').addEventListener('click', generarPdfPresupuesto);
     document.getElementById('btnVerHistorialVenta').addEventListener('click', function () {
       abrirHistorial('Ventas', document.getElementById('ventaId').value);
@@ -2050,7 +2057,10 @@
       }
     });
 
-    document.getElementById('liquidarPersona').addEventListener('change', cargarPendientesPersona);
+    document.getElementById('liquidarPersona').addEventListener('change', function () {
+      cargarPendientesPersona();
+      cargarPagosPersonal();
+    });
     document.getElementById('btnGuardarPagoLibre').addEventListener('click', registrarPagoLibre);
     document.getElementById('btnVerReporteIva').addEventListener('click', verReporteIva);
     document.getElementById('btnVerResumenDueno').addEventListener('click', verResumenDueno);
@@ -2847,7 +2857,8 @@
 
   // ==== Ventas (Paso 5) ====
 
-  var ETAPAS_VENTA_DEFECTO = ['Consulta', 'Presupuesto', 'En fabricación', 'Esperando saldo', 'Listo para entregar', 'Entregado'];
+  var ETAPAS_VENTA_DEFECTO = ['Consulta', 'Presupuesto', 'En fabricación', 'En Fabricacion, Esperando saldo', 'Listo para entregar', 'Entregado'];
+  var ETAPA_ANULADOS = 'Anulados';
 
   function cargarCatalogoSiFalta() {
     if (estado.catalogo) return;
@@ -2888,7 +2899,7 @@
     if (estado.filtroEtapaKanban) {
       etapas = [estado.filtroEtapaKanban];
       aviso.innerHTML = 'Mostrando solo "' + escaparHtml(estado.filtroEtapaKanban) + '" (desde el embudo del Resumen). ' +
-        '<button class="secundario" id="btnQuitarFiltroEtapa" style="padding:2px 10px;font-size:12px">Ver todas las etapas</button>';
+        '<button id="btnQuitarFiltroEtapa" style="padding:4px 14px;font-size:13px;font-weight:600">← Ver todas las etapas</button>';
       mostrar('avisoFiltroEtapa', true);
       document.getElementById('btnQuitarFiltroEtapa').addEventListener('click', function () {
         estado.filtroEtapaKanban = null;
@@ -2898,7 +2909,7 @@
       mostrar('avisoFiltroEtapa', false);
       var mostrarPerdidas = document.getElementById('chkMostrarPerdidas').checked;
       etapas = (estado.config.etapas_venta || ETAPAS_VENTA_DEFECTO).slice();
-      if (mostrarPerdidas) etapas.push('Perdida');
+      if (mostrarPerdidas) etapas.push(ETAPA_ANULADOS);
     }
 
     var tablero = document.getElementById('tableroKanban');
@@ -2976,7 +2987,7 @@
   function llenarSelectEtapas() {
     var select = document.getElementById('ventaEtapa');
     select.innerHTML = '';
-    (estado.config.etapas_venta || ETAPAS_VENTA_DEFECTO).concat(['Perdida']).forEach(function (etapa) {
+    (estado.config.etapas_venta || ETAPAS_VENTA_DEFECTO).concat([ETAPA_ANULADOS]).forEach(function (etapa) {
       var opt = document.createElement('option');
       opt.value = etapa;
       opt.textContent = etapa;
@@ -2989,6 +3000,19 @@
     var etapa = document.getElementById('ventaEtapa').value;
     var textos = { 'Consulta': 'Guardar consulta', 'Presupuesto': 'Guardar presupuesto' };
     document.getElementById('btnGuardarVenta').textContent = textos[etapa] || 'Guardar venta';
+  }
+
+  /**
+   * "Facturación y entrega" aparece recién cuando la venta llega a "Listo para entregar",
+   * y sigue visible en "Entregado" (si no, al entregarla se esconderían los datos de
+   * factura y la fecha de entrega que se acaban de cargar). Pedido de Gustavo: en una
+   * consulta o un presupuesto no tiene sentido mostrar nada de facturación.
+   * Solo para ventas ya guardadas — en una nueva todavía no hay etapa que mirar.
+   */
+  function actualizarVisibilidadEntrega() {
+    var etapa = document.getElementById('ventaEtapa').value;
+    var guardada = !!estado.ventaActual.id_venta;
+    mostrar('bloqueEntrega', guardada && (etapa === 'Listo para entregar' || etapa === 'Entregado'));
   }
 
   function abrirVentaExistente(idVenta) {
@@ -3031,7 +3055,7 @@
       mostrar('btnGenerarPdf', true);
       mostrar('btnVerHistorialVenta', true);
       mostrar('btnAnularVenta', !esVerdadero(d.venta.anulado) && estado.permisos.puede_anular === 'Sí');
-      mostrar('bloqueEntrega', true);
+      actualizarVisibilidadEntrega();
       pintarItemsVenta();
       pintarExtrasVenta();
       pintarCobrosVenta();
@@ -3277,7 +3301,7 @@
       mostrar('btnGenerarPdf', true);
       mostrar('btnVerHistorialVenta', true);
       mostrar('btnAnularVenta', estado.permisos.puede_anular === 'Sí');
-      mostrar('bloqueEntrega', true);
+      actualizarVisibilidadEntrega();
       cargarResumenMenuYMostrarMenu();
     });
   }
@@ -3846,11 +3870,53 @@
 
   // ---- Liquidaciones ----
   function cargarPersonalParaLiquidar() {
+    cargarPagosPersonal();
     if (estado.personal) { pintarSelectPersonal(); return; }
     llamarApi('listarPersonal').then(function (r) {
       estado.personal = r.ok ? r.datos.personal : [];
       pintarSelectPersonal();
     });
+  }
+
+  /**
+   * Lista las liquidaciones y pagos ya hechos, abajo del formulario. Antes se registraba
+   * una liquidación y no quedaba manera de verla desde acá: había que ir a la planilla.
+   * Si hay una persona elegida en el select, filtra por ella.
+   */
+  function cargarPagosPersonal() {
+    var contenedor = document.getElementById('contenidoPagosPersonal');
+    var idPersona = document.getElementById('liquidarPersona').value;
+    contenedor.textContent = 'Cargando…';
+    llamarApi('listarPagosPersonal', idPersona ? { id_persona: idPersona } : {}).then(function (r) {
+      if (!r.ok) { contenedor.innerHTML = '<p class="error">' + escaparHtml(r.detalle || r.error) + '</p>'; return; }
+      pintarPagosPersonal(r.datos.pagos || []);
+    });
+  }
+
+  function pintarPagosPersonal(pagos) {
+    var contenedor = document.getElementById('contenidoPagosPersonal');
+    if (pagos.length === 0) { contenedor.innerHTML = '<p class="placeholder">Todavía no hay pagos registrados.</p>'; return; }
+
+    var nombrePorId = {};
+    (estado.personal || []).forEach(function (p) { nombrePorId[p.id_persona] = p.nombre; });
+
+    var filas = pagos.slice().sort(function (a, b) {
+      return new Date(b.fecha || 0).getTime() - new Date(a.fecha || 0).getTime();
+    }).map(function (p) {
+      var anulado = esVerdadero(p.anulado);
+      return '<tr>' +
+        '<td>' + escaparHtml(formatearFechaHora(p.fecha)) + '</td>' +
+        '<td>' + escaparHtml(nombrePorId[p.id_persona] || p.id_persona) + '</td>' +
+        '<td>' + escaparHtml(p.concepto || '') + '</td>' +
+        '<td>' + escaparHtml(p.periodo || '') + '</td>' +
+        '<td>' + formatearNumeroMoneda(p.monto) + '</td>' +
+        '<td>' + (anulado ? '<span class="pill">Anulado</span>' : '<span class="pill-cobrado">Pagado</span>') + '</td>' +
+        '</tr>';
+    }).join('');
+
+    contenedor.innerHTML = '<div style="overflow-x:auto"><table>' +
+      '<tr><th>Fecha</th><th>Persona</th><th>Concepto</th><th>Período</th><th>Monto</th><th>Estado</th></tr>' +
+      filas + '</table></div>';
   }
 
   function pintarSelectPersonal() {
@@ -3898,6 +3964,7 @@
         llamarApi('liquidar', { id_persona: idPersona, ids_atencion: ids }).then(function (r) {
           if (!r.ok) { document.getElementById('errorLiquidar').textContent = r.detalle || r.error; return; }
           cargarPendientesPersona();
+          cargarPagosPersonal();
         });
       });
     }
@@ -3918,6 +3985,7 @@
       document.getElementById('pagoLibreMonto').value = '';
       document.getElementById('pagoLibrePeriodo').value = '';
       cargarPendientesPersona();
+      cargarPagosPersonal();
     });
   }
 
