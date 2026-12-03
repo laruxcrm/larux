@@ -68,7 +68,7 @@
     text-transform: uppercase;
     letter-spacing: .02em;
   }
-  .pill, .pill-cobrado, .pill-honorarios, .badge, .pill-entorno, .tarjeta-numero .numero {
+  .pill, .pill-cobrado, .pill-honorarios, .pill-abono, .pill-reintegro, .badge, .pill-entorno, .tarjeta-numero .numero {
     font-family: "Bai Jamjuree", "Inter", Arial, Helvetica, sans-serif;
     font-weight: 600;
   }
@@ -146,7 +146,7 @@
 
   main { max-width: 1400px; margin: 0 auto; padding: 16px; }
   /* Formularios angostos (más legibles); el tablero de Ventas usa todo el ancho disponible. */
-  #vistaSoporte .tarjeta:not(#tablaAtenciones), #vistaMiCuenta, #vistaClientes, #vistaFormVenta .tarjeta {
+  #vistaSoporte .tarjeta:not(#tablaAtenciones), #vistaClientes, #vistaFormVenta .tarjeta {
     max-width: 640px;
   }
   .vista { }
@@ -190,6 +190,9 @@
   .pill-cobrado { display: inline-block; background: #3AA655; color: #fff; border-radius: 999px; padding: 2px 10px; font-size: 12px; }
   .pill-honorarios { display: inline-block; background: #3A7CA5; color: #fff; border-radius: 999px; padding: 2px 10px; font-size: 12px; margin-left: 6px; }
   .pill-saldo { display: inline-block; background: #C77700; color: #fff; border-radius: 999px; padding: 2px 10px; font-size: 12px; }
+  /* Plata del cliente (verde) vs. plata propia de quien atendió (azul honorarios, teal reintegro). */
+  .pill-abono { display: inline-block; background: #2E7D32; color: #fff; border-radius: 999px; padding: 2px 10px; font-size: 12px; }
+  .pill-reintegro { display: inline-block; background: #00796B; color: #fff; border-radius: 999px; padding: 2px 10px; font-size: 12px; margin-left: 6px; }
   .pill-personal { display: inline-block; background: #7B5FBF; color: #fff; border-radius: 999px; padding: 2px 10px; font-size: 12px; margin-left: 6px; }
   tr.fila-atencion { cursor: pointer; }
   tr.fila-atencion:hover { background: var(--destacado); color: #000; }
@@ -348,6 +351,12 @@
     <section id="vistaInicio" class="vista"></section>
 
     <section id="vistaSoporte" class="vista oculto">
+      <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap">
+        <button class="secundario" id="btnTabAtenciones">Atenciones</button>
+        <button class="secundario oculto" id="btnTabMiCuenta">Mi cuenta</button>
+      </div>
+
+      <div id="tabAtenciones">
       <h3 id="tituloFormAtencion">Nueva atención</h3>
       <div class="tarjeta">
         <input type="hidden" id="atId" value="">
@@ -456,16 +465,22 @@
       <button class="secundario" id="btnExportarCsv">Exportar CSV</button>
       <div id="tablaAtenciones">Cargando…</div>
       <p id="errorListado" class="error"></p>
+      </div>
+
+      <div id="tabMiCuenta" class="oculto">
+        <h3>Mi cuenta</h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px">
+          <div><label>Mes</label><select id="miCuentaMes"></select></div>
+          <div><label>Año</label><select id="miCuentaAnio"></select></div>
+          <button id="btnVerMiCuenta">Ver</button>
+        </div>
+        <div id="contenidoMiCuenta">Cargando…</div>
+      </div>
     </section>
 
     <section id="vistaClientes" class="vista oculto">
       <h3>Ficha del cliente</h3>
       <div id="contenidoFichaCliente" class="placeholder">Buscá un cliente arriba para ver su ficha.</div>
-    </section>
-
-    <section id="vistaMiCuenta" class="vista oculto">
-      <h3>Mi cuenta</h3>
-      <div id="contenidoMiCuenta">Cargando…</div>
     </section>
 
     <section id="vistaNovedades" class="vista oculto">
@@ -956,7 +971,8 @@
     { id: 'ventas', etiqueta: 'Ventas', seccion: 'Ventas', badge: 'cuotasPendientes' },
     { id: 'administracion', etiqueta: 'Administración', seccion: 'Administracion' },
     { id: 'resumen', etiqueta: 'Resumen', seccion: 'Resumen' },
-    { id: 'micuenta', etiqueta: 'Mi cuenta', seccion: 'MiCuenta' },
+    // "Mi cuenta" ya no es una sección propia del menú: vive como pestaña dentro de
+    // Soporte (pedido de 2026-12-02). El permiso MiCuenta sigue siendo el que la habilita.
     { id: 'novedades', etiqueta: 'Novedades', seccion: 'Novedades' },
     { id: 'configuracion', etiqueta: 'Configuración', seccion: 'Configuracion' }
   ];
@@ -1995,6 +2011,9 @@
     document.getElementById('btnRegistrarCobro').addEventListener('click', registrarCobroVenta);
     document.getElementById('btnGenerarCuotas').addEventListener('click', generarCuotasVenta);
 
+    document.getElementById('btnTabAtenciones').addEventListener('click', function () { mostrarTabSoporte('atenciones'); });
+    document.getElementById('btnTabMiCuenta').addEventListener('click', function () { mostrarTabSoporte('micuenta'); });
+    document.getElementById('btnVerMiCuenta').addEventListener('click', cargarMiCuenta);
     document.getElementById('btnTabCompras').addEventListener('click', function () { mostrarTabAdministracion('compras'); });
     document.getElementById('btnTabProveedores').addEventListener('click', function () { mostrarTabAdministracion('proveedores'); });
     document.getElementById('btnTabPedidos').addEventListener('click', function () { mostrarTabAdministracion('pedidos'); });
@@ -2208,6 +2227,9 @@
       btn.addEventListener('click', function () { mostrarVista(sec.id); });
       nav.appendChild(btn);
     });
+    // "Mi cuenta" es pestaña de Soporte, no sección del menú: se habilita con el mismo
+    // permiso MiCuenta que antes decidía si aparecía en el menú principal.
+    mostrar('btnTabMiCuenta', !!estado.permisos.MiCuenta && estado.permisos.MiCuenta !== 'Ninguno');
   }
 
   function mostrarVista(id) {
@@ -2222,12 +2244,9 @@
     } else if (id === 'soporte') {
       mostrar('vistaSoporte', true);
       llenarDesplegablesConfig();
-      cargarAtenciones();
+      mostrarTabSoporte('atenciones');
     } else if (id === 'clientes') {
       mostrar('vistaClientes', true);
-    } else if (id === 'micuenta') {
-      mostrar('vistaMiCuenta', true);
-      cargarMiCuenta();
     } else if (id === 'novedades') {
       mostrar('vistaNovedades', true);
       cargarNovedades();
@@ -2566,16 +2585,19 @@
       contenedor.textContent = 'Sin atenciones todavía.';
       return;
     }
-    var html = '<table><tr><th>Fecha</th><th>Cliente</th><th>Teléfono</th><th>Detalles</th><th>Cobrado / Honorarios</th></tr>';
+    var html = '<table><tr><th>Fecha</th><th>Cliente</th><th>Teléfono</th><th>Detalles</th><th>Abonó el cliente / Mis honorarios</th></tr>';
     filas.slice().reverse().forEach(function (f) {
+      var abonado = montoAbonadoCliente(f);
+      var reintegros = (Number(f.reintegro_movilidad) || 0) + (Number(f.reintegro_repuestos) || 0);
       html += '<tr class="fila-atencion" data-id="' + escaparHtml(f.id_atencion || '') + '">' +
         '<td>' + formatearFechaHora(f.fecha) + '</td>' +
         '<td>' + escaparHtml(f.cliente) + '</td>' +
         '<td>' + escaparHtml(f.telefono) + '</td>' +
         '<td>' + escaparHtml(f.detalles) + '</td>' +
         '<td>' +
-          (f.cobro_monto ? '<span class="pill-cobrado">Cobrado ' + formatearNumeroMoneda(f.cobro_monto) + '</span>' : '') +
+          (abonado ? '<span class="pill-abono">Abonó ' + formatearNumeroMoneda(abonado) + '</span>' : '') +
           (f.Honorarios ? '<span class="pill-honorarios">Honorarios ' + formatearNumeroMoneda(f.Honorarios) + '</span>' : '') +
+          (reintegros ? '<span class="pill-reintegro">Reintegro ' + formatearNumeroMoneda(reintegros) + '</span>' : '') +
         '</td></tr>';
     });
     html += '</table>';
@@ -2622,7 +2644,9 @@
     document.getElementById('campoRefGarantia').value = f.ref_garantia || '';
     document.getElementById('campoGarantiaDias').value = f.garantia_servicio_dias || 30;
     document.getElementById('campoGarantiaAlcance').value = f.garantia_servicio_alcance || '';
-    establecerValorMoneda(document.getElementById('campoCobroMonto'), f.cobro_monto);
+    // montoAbonadoCliente y no f.cobro_monto: en las atenciones migradas la plata está en
+    // `abono`, y si el campo se abriera vacío, guardar la atención borraría el cobro de pantalla.
+    establecerValorMoneda(document.getElementById('campoCobroMonto'), montoAbonadoCliente(f));
     document.getElementById('campoCobroMoneda').value = f.cobro_moneda || 'ARS';
     document.getElementById('campoCobroEstado').value = f.cobro_estado || 'Informado';
     document.getElementById('campoCobroComprobanteUrl').value = f.cobro_comprobante || '';
@@ -2753,32 +2777,89 @@
     });
   }
 
+  // ---- Pestañas de Soporte ----
+  var MESES_NOMBRE = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+    'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+
+  function mostrarTabSoporte(tab) {
+    mostrar('tabAtenciones', tab === 'atenciones');
+    mostrar('tabMiCuenta', tab === 'micuenta');
+    if (tab === 'atenciones') cargarAtenciones();
+    else cargarMiCuenta();
+  }
+
   // ---- Mi cuenta ----
+  function prepararFiltrosMiCuenta(anios) {
+    var selMes = document.getElementById('miCuentaMes');
+    if (!selMes.options.length) {
+      selMes.innerHTML = '<option value="0">Todos los meses</option>' + MESES_NOMBRE.map(function (m, i) {
+        return '<option value="' + (i + 1) + '">' + m + '</option>';
+      }).join('');
+    }
+    var selAnio = document.getElementById('miCuentaAnio');
+    if (!selAnio.options.length && anios) {
+      selAnio.innerHTML = '<option value="0">Todos los años</option>' + anios.map(function (a) {
+        return '<option value="' + a + '">' + a + '</option>';
+      }).join('');
+    }
+  }
+
   function cargarMiCuenta() {
     var contenedor = document.getElementById('contenidoMiCuenta');
     contenedor.textContent = 'Cargando…';
-    llamarApi('miCuenta').then(function (r) {
+    prepararFiltrosMiCuenta(null);
+    llamarApi('miCuenta', {
+      mes: document.getElementById('miCuentaMes').value || 0,
+      anio: document.getElementById('miCuentaAnio').value || 0
+    }).then(function (r) {
       if (!r.ok) {
         contenedor.innerHTML = '<p class="error">' + escaparHtml(r.detalle || r.error) + '</p>';
         return;
       }
+      prepararFiltrosMiCuenta(r.datos.anios);
       pintarMiCuenta(r.datos);
     });
   }
 
   function pintarMiCuenta(d) {
-    var html = '<div class="tarjetas-inicio">';
-    html += '<div class="tarjeta tarjeta-numero"><div class="numero">' + formatearNumeroMoneda(d.honorarios) + '</div><div class="etiqueta">Honorarios</div></div>';
-    html += '<div class="tarjeta tarjeta-numero"><div class="numero">' + formatearNumeroMoneda(d.reintegros) + '</div><div class="etiqueta">Reintegros</div></div>';
-    html += '<div class="tarjeta tarjeta-numero"><div class="numero">' + formatearNumeroMoneda(d.pagado) + '</div><div class="etiqueta">Ya pagado</div></div>';
-    html += '<div class="tarjeta tarjeta-numero"><div class="numero">' + formatearNumeroMoneda(d.saldo) + '</div><div class="etiqueta">Saldo a favor</div></div>';
+    var p = d.resumen;
+    var html = '<p class="placeholder">Mostrando: <strong>' + escaparHtml(d.periodo.etiqueta) + '</strong> — ' + p.atenciones + ' atención(es).</p>';
+
+    html += '<div class="tarjetas-inicio">';
+    html += '<div class="tarjeta tarjeta-numero"><div class="numero" style="color:#2E7D32">' + formatearNumeroMoneda(p.abonado) + '</div><div class="etiqueta">Abonaron los clientes</div></div>';
+    html += '<div class="tarjeta tarjeta-numero"><div class="numero" style="color:#3A7CA5">' + formatearNumeroMoneda(p.honorarios) + '</div><div class="etiqueta">Mis honorarios</div></div>';
+    html += '<div class="tarjeta tarjeta-numero"><div class="numero" style="color:#00796B">' + formatearNumeroMoneda(p.reintegros) + '</div><div class="etiqueta">Reintegros</div></div>';
+    html += '<div class="tarjeta tarjeta-numero"><div class="numero">' + formatearNumeroMoneda(p.pagado) + '</div><div class="etiqueta">Me pagaron</div></div>';
     html += '</div>';
 
-    html += '<h4>Pagos recibidos</h4>';
+    // El saldo que de verdad se adeuda es el histórico: el del período filtrado diría
+    // "plata a favor" aunque ya se haya cobrado en otro mes.
+    var h = d.historico;
+    html += '<div class="tarjeta" style="margin-top:12px"><h4>Saldo total (todo el historial, sin filtrar)</h4>' +
+      '<div>Honorarios + reintegros generados: <strong>' + formatearNumeroMoneda(h.honorarios + h.reintegros) + '</strong></div>' +
+      '<div>Pagado hasta hoy: <strong>' + formatearNumeroMoneda(h.pagado) + '</strong></div>' +
+      '<div style="margin-top:6px;font-size:18px"><strong>Saldo a favor: ' + formatearNumeroMoneda(h.saldo) + '</strong></div></div>';
+
+    html += pintarAvisoSinFecha(d.sin_fecha);
+
+    html += '<h4>Atenciones del período</h4>';
+    html += (!d.atenciones || d.atenciones.length === 0)
+      ? '<p class="placeholder">Sin atenciones en ese período.</p>'
+      : '<table><tr><th>Fecha</th><th>Cliente</th><th>Abonó el cliente</th><th>Mis honorarios</th><th>Reintegros</th><th>Estado</th></tr>' +
+        d.atenciones.map(function (a) {
+          return '<tr><td>' + formatearFechaHora(a.fecha) + '</td><td>' + escaparHtml(a.cliente) + '</td>' +
+            '<td>' + (a.abonado ? '<span class="pill-abono">' + formatearNumeroMoneda(a.abonado) + '</span>' : '—') + '</td>' +
+            '<td>' + (a.honorarios ? '<span class="pill-honorarios" style="margin-left:0">' + formatearNumeroMoneda(a.honorarios) + '</span>' : '—') + '</td>' +
+            '<td>' + (a.reintegros ? '<span class="pill-reintegro" style="margin-left:0">' + formatearNumeroMoneda(a.reintegros) + '</span>' : '—') + '</td>' +
+            '<td>' + (a.estado_pago === 'Liquidado' ? '<span class="pill-cobrado">Liquidado</span>' : '<span class="pill">Pendiente</span>') + '</td></tr>';
+        }).join('') + '</table>';
+
+    html += '<h4>Pagos y liquidaciones del período</h4>';
     html += (!d.pagos || d.pagos.length === 0)
-      ? '<p class="placeholder">Todavía no tenés pagos registrados.</p>'
-      : '<table><tr><th>Fecha</th><th>Concepto</th><th>Monto</th></tr>' + d.pagos.map(function (p) {
-          return '<tr><td>' + formatearFechaHora(p.fecha) + '</td><td>' + escaparHtml(p.concepto) + '</td><td>' + formatearNumeroMoneda(p.monto) + '</td></tr>';
+      ? '<p class="placeholder">Sin pagos en ese período.</p>'
+      : '<table><tr><th>Fecha</th><th>Concepto</th><th>Período</th><th>Monto</th></tr>' + d.pagos.map(function (x) {
+          return '<tr><td>' + formatearFechaHora(x.fecha) + '</td><td>' + escaparHtml(x.concepto) + '</td>' +
+            '<td>' + escaparHtml(x.periodo) + '</td><td>' + formatearNumeroMoneda(x.monto) + '</td></tr>';
         }).join('') + '</table>';
 
     document.getElementById('contenidoMiCuenta').innerHTML = html;
@@ -4046,6 +4127,86 @@
       '<div><strong>Balance: ' + moneda + ' ' + formatearNumeroMoneda(caja.neto) + '</strong></div></div>';
   }
 
+  /**
+   * Una atención sin fecha legible no entra en ningún reporte por período (ni el Resumen,
+   * ni la caja, ni el IVA). Se avisa con el id para poder corregirla, en vez de dejar que
+   * la plata desaparezca sin que nadie lo note.
+   */
+  function pintarAvisoSinFecha(sf) {
+    if (!sf || !sf.atenciones) return '';
+    var plata = sf.honorarios + sf.reintegros + sf.abonado;
+    return '<p class="error" style="margin-top:8px">⚠ Hay ' + sf.atenciones + ' atención(es) sin fecha cargada' +
+      (plata > 0 ? ', con ' + formatearNumeroMoneda(plata) + ' en juego' : '') +
+      ': no entran en ningún período. Abrilas desde el historial y poneles fecha — ' +
+      escaparHtml(sf.ids.join(', ')) + '.</p>';
+  }
+
+  /**
+   * Facturación de Soporte para el Dueño: primero el total de todos juntos, después
+   * el detalle por persona, y al final los movimientos uno por uno. Es lo que antes
+   * solo podía ver cada uno en su propia "Mi cuenta".
+   */
+  function pintarFacturacionSoporte(f, moneda) {
+    if (!f) return '';
+    var t = f.total;
+    var html = '<h4>Facturación de Soporte (en conjunto)</h4>';
+    if (!t.atenciones && !t.pagado) {
+      return html + '<p class="placeholder">Sin atenciones ni pagos de Soporte en ese período.</p>';
+    }
+
+    html += '<div class="tarjetas-inicio">';
+    html += '<div class="tarjeta tarjeta-numero"><div class="numero" style="color:#2E7D32">' + formatearNumeroMoneda(t.abonado) + '</div><div class="etiqueta">Abonaron los clientes</div></div>';
+    html += '<div class="tarjeta tarjeta-numero"><div class="numero" style="color:#3A7CA5">' + formatearNumeroMoneda(t.honorarios) + '</div><div class="etiqueta">Honorarios</div></div>';
+    html += '<div class="tarjeta tarjeta-numero"><div class="numero" style="color:#00796B">' + formatearNumeroMoneda(t.reintegros) + '</div><div class="etiqueta">Reintegros</div></div>';
+    html += '<div class="tarjeta tarjeta-numero"><div class="numero">' + formatearNumeroMoneda(t.pagado) + '</div><div class="etiqueta">Pagado / liquidado</div></div>';
+    html += '</div>';
+
+    // El abono de las atenciones migradas no tiene estado de cobro: se avisa en vez de
+    // darlo por confirmado, porque esa plata no entra en la caja de arriba.
+    if (t.abonado_sin_confirmar > 0) {
+      html += '<p class="pill-saldo" style="display:inline-block;margin-top:8px">De lo abonado, ' + moneda + ' ' +
+        formatearNumeroMoneda(t.abonado_sin_confirmar) + ' está sin confirmar: no cuenta en la caja del período.</p>';
+    }
+    html += pintarAvisoSinFecha(f.sin_fecha);
+
+    html += '<h4>Por persona (separado)</h4>';
+    html += '<table><tr><th>Persona</th><th>Atenciones</th><th>Abonó el cliente</th><th>Honorarios</th><th>Reintegros</th><th>Pagado</th><th>Liquidaciones</th><th>Saldo</th></tr>' +
+      f.por_persona.map(function (p) {
+        return '<tr><td><strong>' + escaparHtml(p.persona) + '</strong></td><td>' + p.atenciones + '</td>' +
+          '<td>' + formatearNumeroMoneda(p.abonado) + '</td>' +
+          '<td>' + formatearNumeroMoneda(p.honorarios) + '</td>' +
+          '<td>' + formatearNumeroMoneda(p.reintegros) + '</td>' +
+          '<td>' + formatearNumeroMoneda(p.pagado) + '</td>' +
+          '<td>' + p.liquidaciones + '</td>' +
+          '<td>' + (p.saldo > 0 ? '<span class="pill-saldo">' + formatearNumeroMoneda(p.saldo) + '</span>' : formatearNumeroMoneda(p.saldo)) + '</td></tr>';
+      }).join('') + '</table>';
+
+    html += '<h4>Movimientos del período</h4>';
+    html += (f.atenciones.length === 0)
+      ? '<p class="placeholder">Sin atenciones en ese período.</p>'
+      : '<table><tr><th>Fecha</th><th>Persona</th><th>Cliente</th><th>Abonó</th><th>Honorarios</th><th>Reintegros</th><th>Estado</th></tr>' +
+        f.atenciones.map(function (a) {
+          return '<tr><td>' + formatearFechaHora(a.fecha) + '</td><td>' + escaparHtml(a.persona) + '</td>' +
+            '<td>' + escaparHtml(a.cliente) + '</td>' +
+            '<td>' + (a.abonado ? '<span class="pill-abono">' + formatearNumeroMoneda(a.abonado) + '</span>' : '—') + '</td>' +
+            '<td>' + (a.honorarios ? '<span class="pill-honorarios" style="margin-left:0">' + formatearNumeroMoneda(a.honorarios) + '</span>' : '—') + '</td>' +
+            '<td>' + (a.reintegros ? '<span class="pill-reintegro" style="margin-left:0">' + formatearNumeroMoneda(a.reintegros) + '</span>' : '—') + '</td>' +
+            '<td>' + (a.estado_pago === 'Liquidado' ? '<span class="pill-cobrado">Liquidado</span>' : '<span class="pill">Pendiente</span>') + '</td></tr>';
+        }).join('') + '</table>';
+
+    html += '<h4>Pagos y liquidaciones del período</h4>';
+    html += (f.pagos.length === 0)
+      ? '<p class="placeholder">Sin pagos al personal en ese período.</p>'
+      : '<table><tr><th>Fecha</th><th>Persona</th><th>Concepto</th><th>Período</th><th>Monto</th></tr>' +
+        f.pagos.map(function (p) {
+          return '<tr><td>' + formatearFechaHora(p.fecha) + '</td><td>' + escaparHtml(p.persona) + '</td>' +
+            '<td>' + escaparHtml(p.concepto) + '</td><td>' + escaparHtml(p.periodo) + '</td>' +
+            '<td>' + formatearNumeroMoneda(p.monto) + '</td></tr>';
+        }).join('') + '</table>';
+
+    return html;
+  }
+
   function pintarResumenDueno(d) {
     var html = '<div class="tarjetas-inicio">';
     html += pintarCaja('Caja del período', d.caja, d.moneda);
@@ -4060,6 +4221,8 @@
         d.ganancia_por_venta.map(function (g) {
           return '<tr><td>' + escaparHtml(g.id_venta) + '</td><td>' + formatearNumeroMoneda(g.neto) + '</td><td>' + formatearNumeroMoneda(g.costos) + '</td><td>' + formatearNumeroMoneda(g.ganancia) + '</td></tr>';
         }).join('') + '</table><p><strong>Ganancia total: ' + d.moneda + ' ' + formatearNumeroMoneda(d.ganancia_total) + '</strong></p>';
+
+    html += pintarFacturacionSoporte(d.facturacion_soporte, d.moneda);
 
     html += '<h4>Embudo de ventas (todas las activas)</h4><p class="placeholder">Tocá una etapa para ver esas ventas en el tablero.</p>';
     var etapas = Object.keys(d.embudo);
@@ -4116,6 +4279,16 @@
         });
       });
     });
+  }
+
+  /**
+   * Lo que abonó el cliente por una atención. Espejo de montoAbonadoCliente() del servidor:
+   * `abono` es la columna de la planilla vieja (donde está la plata real de los clientes) y
+   * `cobro_monto` la que escribe el formulario nuevo. Mirar solo cobro_monto, como se hacía
+   * antes, dejaba el pago del cliente invisible en todas las atenciones migradas.
+   */
+  function montoAbonadoCliente(f) {
+    return (Number(f.cobro_monto) || 0) || (Number(f.abono) || 0);
   }
 
   function esVerdadero(v) {
