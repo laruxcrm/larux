@@ -747,6 +747,27 @@
           <p id="errorCompra" class="error"></p>
         </div>
 
+        <div id="bloquePagoGasto" class="tarjeta oculto">
+          <h4 id="tituloPagoGasto">Registrar pago</h4>
+          <input type="hidden" id="pagoGastoIdCompra">
+          <p id="detallePagoGasto" class="placeholder"></p>
+          <div class="form-dos-columnas">
+            <div>
+              <label>Monto</label>
+              <input id="pagoGastoMonto" type="text" placeholder="0">
+              <label>Fecha del pago</label>
+              <input id="pagoGastoFecha" type="date">
+            </div>
+            <div>
+              <label>Medio de pago</label>
+              <select id="pagoGastoMedio"><option value="">— Medio de pago —</option></select>
+            </div>
+          </div>
+          <button id="btnConfirmarPagoGasto">Registrar pago</button>
+          <button class="secundario" id="btnCancelarPagoGasto">Cancelar</button>
+          <p id="errorPagoGasto" class="error"></p>
+        </div>
+
         <h4>Gastos cargados</h4>
         <div class="fila-filtros-bitacora" style="margin-bottom:10px">
           <div><label>Desde</label><input id="filtroGastoDesde" type="date"></div>
@@ -2099,6 +2120,8 @@
     document.getElementById('btnTabLiquidaciones').addEventListener('click', function () { mostrarTabAdministracion('liquidaciones'); });
     document.getElementById('btnTabSalidaCaja').addEventListener('click', function () { mostrarTabAdministracion('salidaCaja'); });
     document.getElementById('btnVerSalidaCaja').addEventListener('click', verSalidaCaja);
+    document.getElementById('btnConfirmarPagoGasto').addEventListener('click', confirmarPagoGasto);
+    document.getElementById('btnCancelarPagoGasto').addEventListener('click', function () { mostrar('bloquePagoGasto', false); });
     document.getElementById('btnTabIva').addEventListener('click', function () { mostrarTabAdministracion('iva'); });
     document.getElementById('btnTabAvisos').addEventListener('click', function () { mostrarTabAdministracion('avisos'); });
 
@@ -3790,9 +3813,14 @@
   }
 
   function pintarPillEstadoGasto(c) {
-    if (c.estado === 'Pagada') return '<span class="pill-cobrado">Pagada</span>';
-    if (c.saldo > 0) return '<span class="pill-saldo">' + escaparHtml(c.estado) + ' — debe ' + escaparHtml(c.moneda) + ' ' + formatearNumeroMoneda(c.saldo) + '</span>';
-    return '<span class="pill">' + escaparHtml(c.estado) + '</span>';
+    // estado_real sale del saldo, no de lo que se eligió al cargar: registrar un pago
+    // nunca actualizaba el campo guardado, así que un gasto saldado seguía diciendo
+    // "Pendiente".
+    var e = c.estado_real || c.estado;
+    if (e === 'Anulado') return '<span class="pill">Anulado</span>';
+    if (e === 'Pagada') return '<span class="pill-cobrado">Pagada</span>';
+    if (c.saldo > 0) return '<span class="pill-saldo">' + escaparHtml(e) + ' — debe ' + escaparHtml(c.moneda) + ' ' + formatearNumeroMoneda(c.saldo) + '</span>';
+    return '<span class="pill">' + escaparHtml(e) + '</span>';
   }
 
   /**
@@ -3805,10 +3833,8 @@
   function gastoEntraEnFiltro(c, desde, hasta, campo) {
     if (!desde && !hasta) return true;
     function dentro(valor) {
-      if (!valor) return false;
-      var f = new Date(valor);
-      if (isNaN(f.getTime())) return false;
-      var iso = f.getFullYear() + '-' + ('0' + (f.getMonth() + 1)).slice(-2) + '-' + ('0' + f.getDate()).slice(-2);
+      var iso = diaBuenosAires(valor);
+      if (!iso) return false;
       if (desde && iso < desde) return false;
       if (hasta && iso > hasta) return false;
       return true;
@@ -3862,21 +3888,32 @@
     });
   }
 
+  /** Pagos que no se pueden ubicar en el tiempo: no entran en ningún período. */
+  function pintarAvisoPagosSinFecha(sf) {
+    if (!sf || !sf.cantidad) return '';
+    return '<p class="error" style="margin-top:8px">⚠ Hay ' + sf.cantidad + ' pago(s) sin fecha, por ' +
+      formatearNumeroMoneda(sf.monto) + ': no entran en ningún período, pero sí suman en el total pagado. ' +
+      'Poneles fecha en la planilla — ' + escaparHtml(sf.referencias.join(', ')) + '.</p>';
+  }
+
   function pintarSalidaCaja(d) {
     var caja = document.getElementById('contenidoSalidaCaja');
     if (d.cantidad === 0) {
-      caja.innerHTML = '<p class="placeholder">No salió plata en ese período.</p>';
+      caja.innerHTML = '<p class="placeholder">No salió plata en ese período.</p>' + pintarAvisoPagosSinFecha(d.sin_fecha);
       return;
     }
-    var html = '<div class="tarjetas-inicio">';
-    Object.keys(d.total_por_moneda).forEach(function (m) {
-      html += '<div class="tarjeta tarjeta-numero"><div class="numero" style="color:var(--accion)">' +
-        escaparHtml(m) + ' ' + formatearNumeroMoneda(d.total_por_moneda[m]) + '</div><div class="etiqueta">Total que salió</div></div>';
+    // Una tarjeta por moneda: nunca se suman pesos con dólares en un mismo número.
+    var html = '';
+    d.monedas.forEach(function (m) {
+      var t = d.por_moneda[m];
+      html += '<h4>' + escaparHtml(m) + '</h4><div class="tarjetas-inicio">' +
+        '<div class="tarjeta tarjeta-numero"><div class="numero" style="color:var(--accion)">' + formatearNumeroMoneda(t.total) + '</div><div class="etiqueta">Total que salió</div></div>' +
+        '<div class="tarjeta tarjeta-numero"><div class="numero">' + formatearNumeroMoneda(t.Proveedor) + '</div><div class="etiqueta">A proveedores</div></div>' +
+        '<div class="tarjeta tarjeta-numero"><div class="numero">' + formatearNumeroMoneda(t.Personal) + '</div><div class="etiqueta">Al personal</div></div>' +
+        '</div>';
     });
-    html += '<div class="tarjeta tarjeta-numero"><div class="numero">' + formatearNumeroMoneda(d.total_por_tipo.Proveedor) + '</div><div class="etiqueta">A proveedores</div></div>';
-    html += '<div class="tarjeta tarjeta-numero"><div class="numero">' + formatearNumeroMoneda(d.total_por_tipo.Personal) + '</div><div class="etiqueta">Al personal</div></div>';
-    html += '</div>';
 
+    html += pintarAvisoPagosSinFecha(d.sin_fecha);
     html += '<p class="placeholder">' + d.cantidad + ' movimiento(s).</p>';
     html += '<table><tr><th>Fecha</th><th>Tipo</th><th>A quién</th><th>Concepto</th><th>Referencia</th><th>Medio</th><th>Monto</th></tr>' +
       d.movimientos.map(function (m) {
@@ -3950,12 +3987,53 @@
     });
   }
 
+  /**
+   * Registrar un pago de un gasto.
+   *
+   * Antes esto era un prompt() que mandaba el texto tal cual al servidor, sin pasar por
+   * parsearNumeroMoneda: "650.000" se guardaba como 650 y "1.000.000" como 0, en silencio.
+   * Tampoco dejaba elegir la fecha, así que todo pago quedaba con la de hoy — justo el
+   * dato que necesita el filtro por fecha de pago.
+   */
   function registrarPagoProveedorDesde(idCompra) {
-    var monto = prompt('Monto a pagar:');
-    if (!monto) return;
-    llamarApi('guardarPagoProveedor', { id_compra: idCompra, monto: monto }).then(function (r) {
-      if (!r.ok) { alert(r.detalle || r.error); return; }
+    var c = (estado.compras || []).filter(function (x) { return x.id_compra === idCompra; })[0];
+    if (!c) return;
+    document.getElementById('pagoGastoIdCompra').value = idCompra;
+    document.getElementById('detallePagoGasto').textContent =
+      c.proveedor_nombre + ' — ' + c.id_compra + ' · total ' + c.moneda + ' ' + formatearNumeroMoneda(c.total) +
+      ' · ya pagado ' + formatearNumeroMoneda(c.pagado) + ' · debe ' + formatearNumeroMoneda(c.saldo);
+    var campoMonto = document.getElementById('pagoGastoMonto');
+    campoMonto.value = c.saldo > 0 ? formatearNumeroMoneda(c.saldo) : '';
+    activarInputMoneda(campoMonto);
+    document.getElementById('pagoGastoFecha').value = formatearFechaInputDate(new Date());
+    llenarSelect('pagoGastoMedio', estado.config.medios_pago);
+    document.getElementById('errorPagoGasto').textContent = '';
+    mostrar('bloquePagoGasto', true);
+    document.getElementById('bloquePagoGasto').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function confirmarPagoGasto() {
+    var idCompra = document.getElementById('pagoGastoIdCompra').value;
+    var monto = parsearNumeroMoneda(document.getElementById('pagoGastoMonto').value);
+    var error = document.getElementById('errorPagoGasto');
+    if (!idCompra) return;
+    if (!(monto > 0)) { error.textContent = 'Poné un monto mayor a cero.'; return; }
+
+    var c = (estado.compras || []).filter(function (x) { return x.id_compra === idCompra; })[0];
+    if (c && monto > c.saldo && !confirm('El monto supera lo que se debe (' + formatearNumeroMoneda(c.saldo) + '). ¿Registrarlo igual?')) return;
+
+    error.textContent = '';
+    llamarApi('guardarPagoProveedor', {
+      id_compra: idCompra,
+      monto: monto,
+      fecha: document.getElementById('pagoGastoFecha').value,
+      moneda: c ? c.moneda : 'ARS',
+      medio_pago: document.getElementById('pagoGastoMedio').value
+    }).then(function (r) {
+      if (!r.ok) { error.textContent = r.detalle || r.error; return; }
+      mostrar('bloquePagoGasto', false);
       cargarCompras();
+      avisarGuardado('Pago registrado por ' + formatearNumeroMoneda(monto) + '.');
     });
   }
 
@@ -4627,6 +4705,18 @@
    */
   function montoAbonadoCliente(f) {
     return (Number(f.cobro_monto) || 0) || (Number(f.abono) || 0);
+  }
+
+  /**
+   * El día calendario en Buenos Aires, pase lo que pase con el huso del navegador.
+   * Usar getDate() local hacía que, abierto desde un huso al oeste, un gasto del 1 de
+   * diciembre se leyera como 30 de noviembre y quedara fuera del filtro de diciembre.
+   */
+  function diaBuenosAires(valor) {
+    if (!valor) return '';
+    var d = new Date(valor);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' });
   }
 
   function esVerdadero(v) {
