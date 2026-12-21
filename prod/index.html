@@ -192,6 +192,13 @@
   }
   .pill-cobrado { display: inline-block; background: #3AA655; color: #fff; border-radius: 999px; padding: 2px 10px; font-size: 12px; }
   .pill-honorarios { display: inline-block; background: #3A7CA5; color: #fff; border-radius: 999px; padding: 2px 10px; font-size: 12px; margin-left: 6px; }
+  /* Confirmación de guardado: flotante para no empujar el contenido ni mover el scroll. */
+  #avisoGuardado {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    background: #2E7D32; color: #fff; padding: 10px 20px; border-radius: 999px;
+    font-size: 14px; font-weight: 600; z-index: 60; box-shadow: 0 4px 16px rgba(0,0,0,.28);
+  }
+  @media (max-width: 700px) { #avisoGuardado { bottom: 76px; } }
   .pill-saldo { display: inline-block; background: #C77700; color: #fff; border-radius: 999px; padding: 2px 10px; font-size: 12px; }
   /* Plata del cliente (verde) vs. plata propia de quien atendió (azul honorarios, teal reintegro). */
   .pill-abono { display: inline-block; background: #2E7D32; color: #fff; border-radius: 999px; padding: 2px 10px; font-size: 12px; }
@@ -352,6 +359,8 @@
 
   <main>
     <section id="vistaInicio" class="vista"></section>
+
+    <div id="avisoGuardado" class="oculto" role="status" aria-live="polite"></div>
 
     <section id="vistaSoporte" class="vista oculto">
       <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap">
@@ -656,6 +665,7 @@
         <button class="secundario" id="btnTabCompras">Gastos</button>
         <button class="secundario" id="btnTabProveedores">Proveedores</button>
         <button class="secundario" id="btnTabLiquidaciones">Liquidaciones</button>
+        <button class="secundario" id="btnTabSalidaCaja">Salida de caja</button>
         <button class="secundario" id="btnTabIva">IVA</button>
         <button class="secundario" id="btnTabAvisos">Avisos</button>
       </div>
@@ -684,8 +694,16 @@
               <input id="compraNro" placeholder="Número de comprobante">
               <label>Categoría</label>
               <select id="compraCategoria"><option>Componentes para fabricación</option><option>Insumos</option><option>Servicios</option><option>Transporte</option><option>Impuestos</option><option>Tarjetas</option><option>Personal/Hogar</option><option>Otros</option></select>
-              <label>Neto</label>
+              <label>Importe</label>
               <input id="compraNeto" type="text" placeholder="0">
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+                <input type="checkbox" id="compraIvaIncluido" checked style="width:auto;margin:0">
+                El importe ya incluye IVA
+              </label>
+              <div class="placeholder" style="margin:-4px 0 12px">
+                Tildado: escribí el total del comprobante y el sistema separa solo el IVA.
+                Destildado: el importe es neto y se le suma el IVA.
+              </div>
               <label>IVA %</label>
               <input id="compraIvaPct" type="number" min="0" value="21">
             </div>
@@ -730,6 +748,21 @@
         </div>
 
         <h4>Gastos cargados</h4>
+        <div class="fila-filtros-bitacora" style="margin-bottom:10px">
+          <div><label>Desde</label><input id="filtroGastoDesde" type="date"></div>
+          <div><label>Hasta</label><input id="filtroGastoHasta" type="date"></div>
+          <div><label>Filtrar por</label>
+            <select id="filtroGastoCampo">
+              <option value="pago">Fecha de pago</option>
+              <option value="gasto">Fecha del gasto</option>
+            </select>
+          </div>
+          <button class="secundario" data-preset-gasto="mes">Este mes</button>
+          <button class="secundario" data-preset-gasto="mes-1">Mes anterior</button>
+          <button class="secundario" data-preset-gasto="3meses">Últimos 3 meses</button>
+          <button class="secundario" data-preset-gasto="todo">Todo</button>
+        </div>
+        <p id="resumenFiltroGastos" class="placeholder"></p>
         <div id="tablaCompras">Cargando…</div>
       </div>
 
@@ -790,6 +823,17 @@
         <h4>Liquidaciones y pagos ya registrados</h4>
         <p class="placeholder">Si elegís una persona arriba, se muestran solo los de ella.</p>
         <div id="contenidoPagosPersonal"></div>
+      </div>
+
+      <div id="tabSalidaCaja" class="oculto">
+        <h4>Salida de caja</h4>
+        <p class="placeholder">Toda la plata que salió en el período, por fecha de pago: proveedores y personal juntos.</p>
+        <div class="fila-filtros-bitacora" style="margin-bottom:10px">
+          <div><label>Desde</label><input id="cajaDesde" type="date"></div>
+          <div><label>Hasta</label><input id="cajaHasta" type="date"></div>
+          <button id="btnVerSalidaCaja">Ver</button>
+        </div>
+        <div id="contenidoSalidaCaja"></div>
       </div>
 
       <div id="tabIva" class="oculto">
@@ -1029,6 +1073,8 @@
     proveedores: [],
     personal: null,
     compraActual: { percepciones: [] },
+    timerAvisoGuardado: null,
+    vistaActual: null,
     archivoCobroSoporte: null,
     archivoReintegroSoporte: null,
     archivoCobroVenta: null,
@@ -1385,9 +1431,9 @@
     llamarApi('guardarPermisos', { filas: filas }).then(function (r) {
       if (!r.ok) { document.getElementById('errorPermisos').textContent = r.detalle || r.error; return; }
       document.getElementById('errorPermisos').textContent = '';
-      alert('Permisos guardados.');
       cargarPermisos();
-      cargarResumenMenuYMostrarMenu();
+      refrescarMenu();
+      avisarGuardado('Permisos guardados.');
     });
   }
 
@@ -2051,6 +2097,8 @@
     document.getElementById('btnTabCompras').addEventListener('click', function () { mostrarTabAdministracion('compras'); });
     document.getElementById('btnTabProveedores').addEventListener('click', function () { mostrarTabAdministracion('proveedores'); });
     document.getElementById('btnTabLiquidaciones').addEventListener('click', function () { mostrarTabAdministracion('liquidaciones'); });
+    document.getElementById('btnTabSalidaCaja').addEventListener('click', function () { mostrarTabAdministracion('salidaCaja'); });
+    document.getElementById('btnVerSalidaCaja').addEventListener('click', verSalidaCaja);
     document.getElementById('btnTabIva').addEventListener('click', function () { mostrarTabAdministracion('iva'); });
     document.getElementById('btnTabAvisos').addEventListener('click', function () { mostrarTabAdministracion('avisos'); });
 
@@ -2065,6 +2113,13 @@
     });
     ['compraNeto', 'compraIvaPct'].forEach(function (id) {
       document.getElementById(id).addEventListener('input', actualizarPreviaTotalCompra);
+    });
+    document.getElementById('compraIvaIncluido').addEventListener('change', actualizarPreviaTotalCompra);
+    ['filtroGastoDesde', 'filtroGastoHasta', 'filtroGastoCampo'].forEach(function (id) {
+      document.getElementById(id).addEventListener('change', pintarTablaCompras);
+    });
+    document.querySelectorAll('[data-preset-gasto]').forEach(function (btn) {
+      btn.addEventListener('click', function () { aplicarPresetGastos(btn.dataset.presetGasto); });
     });
     document.getElementById('compraEstado').addEventListener('change', actualizarBloqueMedioPagoCompra);
 
@@ -2206,7 +2261,7 @@
     document.getElementById('selectTema').value = datos.tema || 'Larux claro';
     aplicarTema(datos.tema || 'Larux claro');
 
-    cargarResumenMenuYMostrarMenu();
+    irAlInicioConMenu();
     actualizarBadgeNotificaciones();
   }
 
@@ -2232,7 +2287,14 @@
   }
 
   // ---- Menú y navegación ----
-  function cargarResumenMenuYMostrarMenu() {
+  /**
+   * Refresca los contadores del menú SIN moverte de pantalla.
+   *
+   * Hasta el 2026-12-04 esto y la navegación al Inicio vivían juntos en una sola función,
+   * así que guardar una atención o una venta te expulsaba de la sección donde estabas.
+   * Ir al Inicio solo tiene sentido al entrar; ahí se usa irAlInicioConMenu().
+   */
+  function refrescarMenu(alTerminar) {
     llamarApi('resumenMenu').then(function (r) {
       if (r.ok) {
         estado.resumenMenu = r.datos;
@@ -2240,8 +2302,25 @@
         if (r.datos.proximosEventos) estado.proximosEventos = r.datos.proximosEventos.eventos;
       }
       construirMenu();
-      mostrarVista('inicio');
+      if (alTerminar) alTerminar();
     });
+  }
+
+  function irAlInicioConMenu() {
+    refrescarMenu(function () { mostrarVista('inicio'); });
+  }
+
+  /**
+   * Confirmación breve de que algo se guardó. Antes la señal era que la pantalla saltaba
+   * al Inicio; sin eso, un formulario que se vacía solo no dice si grabó o falló.
+   */
+  function avisarGuardado(texto) {
+    var aviso = document.getElementById('avisoGuardado');
+    if (!aviso) return;
+    aviso.textContent = texto;
+    aviso.classList.remove('oculto');
+    clearTimeout(estado.timerAvisoGuardado);
+    estado.timerAvisoGuardado = setTimeout(function () { aviso.classList.add('oculto'); }, 3500);
   }
 
   function construirMenu() {
@@ -2263,13 +2342,22 @@
     // "Mi cuenta" es pestaña de Soporte, no sección del menú: se habilita con el mismo
     // permiso MiCuenta que antes decidía si aparecía en el menú principal.
     mostrar('btnTabMiCuenta', !!estado.permisos.MiCuenta && estado.permisos.MiCuenta !== 'Ninguno');
+    // Reconstruir el menú borra el resaltado, que lo pone mostrarVista. Antes no se notaba
+    // porque después de reconstruir siempre se navegaba al Inicio; ahora que no, hay que
+    // volver a marcar la sección donde está parado el usuario.
+    marcarSeccionActiva(estado.vistaActual);
   }
 
-  function mostrarVista(id) {
-    document.querySelectorAll('.vista').forEach(function (v) { v.classList.add('oculto'); });
+  function marcarSeccionActiva(id) {
     document.querySelectorAll('.item-menu').forEach(function (b) {
       b.classList.toggle('activo', b.dataset.vista === id);
     });
+  }
+
+  function mostrarVista(id) {
+    estado.vistaActual = id;
+    document.querySelectorAll('.vista').forEach(function (v) { v.classList.add('oculto'); });
+    marcarSeccionActiva(id);
 
     if (id === 'inicio') {
       mostrar('vistaInicio', true);
@@ -2783,7 +2871,8 @@
         }
         resetFormAtencion();
         cargarAtenciones();
-        cargarResumenMenuYMostrarMenu();
+        refrescarMenu();
+        avisarGuardado(esEdicion ? 'Atención actualizada.' : 'Atención guardada.');
       });
     });
   }
@@ -3413,7 +3502,11 @@
       mostrar('btnVerHistorialVenta', true);
       mostrar('btnAnularVenta', estado.permisos.puede_anular === 'Sí');
       actualizarVisibilidadEntrega();
-      cargarResumenMenuYMostrarMenu();
+      // Ventas es la excepción: al guardar se vuelve al tablero, que es donde se ve el
+      // estado de todo lo que está en curso (pedido del 2026-12-04). El resto de las
+      // secciones se quedan donde están.
+      refrescarMenu(function () { mostrarVista('ventas'); });
+      avisarGuardado('Venta ' + r.datos.id_venta + ' guardada.');
     });
   }
 
@@ -3438,7 +3531,10 @@
       guia: document.getElementById('ventaGuia').value
     }).then(function (r) {
       if (!r.ok) { document.getElementById('errorVenta').textContent = r.detalle || r.error; return; }
-      cargarResumenMenuYMostrarMenu();
+      // Acá NO se vuelve al tablero: marcar entregada es un paso intermedio, se sigue
+      // completando la ficha. Antes esto competía con una navegación al Inicio y ganaba
+      // el que respondiera primero, así que a veces te sacaba y a veces no.
+      refrescarMenu();
       abrirVentaExistente(estado.ventaActual.id_venta); // recarga todo: etapa, ítems con garantía ya calculada, estado de entrega
     });
   }
@@ -3526,12 +3622,13 @@
   // ==== Administración (Paso 6) ====
 
   function mostrarTabAdministracion(tab) {
-    ['compras', 'proveedores', 'liquidaciones', 'iva', 'avisos'].forEach(function (t) {
+    ['compras', 'proveedores', 'liquidaciones', 'salidaCaja', 'iva', 'avisos'].forEach(function (t) {
       mostrar('tab' + t.charAt(0).toUpperCase() + t.slice(1), t === tab);
     });
     if (tab === 'compras') { llenarSelect('compraMedioPago', estado.config.medios_pago); cargarCompras(); }
     else if (tab === 'proveedores') cargarProveedores();
     else if (tab === 'liquidaciones') cargarPersonalParaLiquidar();
+    else if (tab === 'salidaCaja') prepararSalidaCaja();
     else if (tab === 'iva') prepararFormularioIva();
     else if (tab === 'avisos') { cargarAvisos(); cargarNotificacionesAvisos(); }
   }
@@ -3596,12 +3693,26 @@
     actualizarPreviaTotalCompra();
   }
 
-  function actualizarPreviaTotalCompra() {
-    var neto = parsearNumeroMoneda(document.getElementById('compraNeto').value);
+  /**
+   * Espejo de netoDesdeImporteConIva() del servidor. Con "IVA incluido" el importe tipeado
+   * ES el total: el neto se deriva y el IVA sale por diferencia, para no correr un centavo
+   * el número que figura en el comprobante.
+   */
+  function desglosarImporteCompra() {
+    var importe = parsearNumeroMoneda(document.getElementById('compraNeto').value);
     var ivaPct = Number(document.getElementById('compraIvaPct').value) || 0;
-    var iva = neto * ivaPct / 100;
+    var incluido = document.getElementById('compraIvaIncluido').checked;
+    var neto = incluido && ivaPct ? Math.round((importe / (1 + ivaPct / 100)) * 100) / 100 : importe;
+    var iva = incluido ? importe - neto : neto * ivaPct / 100;
+    return { importe: importe, neto: neto, iva: iva, ivaPct: ivaPct, incluido: incluido };
+  }
+
+  function actualizarPreviaTotalCompra() {
+    var d = desglosarImporteCompra();
+    var neto = d.neto;
+    var iva = d.iva;
     var totalPercepciones = estado.compraActual.percepciones.reduce(function (s, p) { return s + (Number(p.monto) || 0); }, 0);
-    var total = neto + iva + totalPercepciones;
+    var total = (d.incluido ? d.importe : neto + iva) + totalPercepciones;
     // Percepciones solo se nombra si hay alguna: el bloque está oculto, así que mostrar
     // "Percepciones: 0" sería ruido sobre algo que la pantalla ni siquiera ofrece cargar.
     document.getElementById('previaTotalCompra').innerHTML =
@@ -3618,6 +3729,7 @@
     ['compraProveedor', 'compraCuit', 'compraFecha', 'compraTipoComprobante', 'compraNro', 'compraNeto',
       'compraVencimiento', 'compraIdVenta', 'compraComprobanteUrl', 'compraMontoPagado'].forEach(function (id) { document.getElementById(id).value = ''; });
     document.getElementById('compraIvaPct').value = 21;
+    document.getElementById('compraIvaIncluido').checked = true; // el caso habitual: el comprobante ya trae el IVA
     document.getElementById('compraMoneda').value = 'ARS';
     document.getElementById('compraEstado').value = 'Pagada';
     document.getElementById('compraMedioPago').value = '';
@@ -3657,10 +3769,12 @@
         comprobante: url
       };
       document.getElementById('errorCompra').textContent = '';
+      datos.iva_incluido = document.getElementById('compraIvaIncluido').checked;
       llamarApi('guardarCompra', datos).then(function (r) {
         if (!r.ok) { document.getElementById('errorCompra').textContent = r.detalle || r.error; return; }
         resetFormCompra();
         cargarCompras();
+        avisarGuardado('Gasto guardado.');
       });
     });
   }
@@ -3681,12 +3795,136 @@
     return '<span class="pill">' + escaparHtml(c.estado) + '</span>';
   }
 
+  /**
+   * Filtro del listado de gastos. Por defecto mira la FECHA DE PAGO, no la del gasto:
+   * lo que se quiere responder es "cuándo salió la plata" (pedido del 2026-12-04), y una
+   * compra de noviembre se puede pagar en diciembre. Un gasto sin ningún pago registrado
+   * no tiene fecha de pago, así que solo aparece cuando no hay filtro o se mira por fecha
+   * del gasto — si no, un impago desaparecería sin explicación.
+   */
+  function gastoEntraEnFiltro(c, desde, hasta, campo) {
+    if (!desde && !hasta) return true;
+    function dentro(valor) {
+      if (!valor) return false;
+      var f = new Date(valor);
+      if (isNaN(f.getTime())) return false;
+      var iso = f.getFullYear() + '-' + ('0' + (f.getMonth() + 1)).slice(-2) + '-' + ('0' + f.getDate()).slice(-2);
+      if (desde && iso < desde) return false;
+      if (hasta && iso > hasta) return false;
+      return true;
+    }
+    if (campo === 'gasto') return dentro(c.fecha);
+    return (c.fechas_pago || []).some(dentro);
+  }
+
+  /** Atajos de período. "todo" limpia las fechas, que es el estado por defecto. */
+  function aplicarPresetGastos(preset) {
+    var desde = document.getElementById('filtroGastoDesde');
+    var hasta = document.getElementById('filtroGastoHasta');
+    if (preset === 'todo') { desde.value = ''; hasta.value = ''; pintarTablaCompras(); return; }
+    var hoy = new Date();
+    var ini, fin;
+    if (preset === 'mes') {
+      ini = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+      fin = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0);
+    } else if (preset === 'mes-1') {
+      ini = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1);
+      fin = new Date(hoy.getFullYear(), hoy.getMonth(), 0);
+    } else {
+      ini = new Date(hoy.getFullYear(), hoy.getMonth() - 2, 1);
+      fin = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0);
+    }
+    desde.value = formatearFechaInputDate(ini);
+    hasta.value = formatearFechaInputDate(fin);
+    pintarTablaCompras();
+  }
+
+  // ---- Salida de caja ----
+  function prepararSalidaCaja() {
+    var desde = document.getElementById('cajaDesde');
+    if (!desde.value) {
+      var hoy = new Date();
+      desde.value = formatearFechaInputDate(new Date(hoy.getFullYear(), hoy.getMonth(), 1));
+      document.getElementById('cajaHasta').value = formatearFechaInputDate(new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0));
+    }
+    verSalidaCaja();
+  }
+
+  function verSalidaCaja() {
+    var caja = document.getElementById('contenidoSalidaCaja');
+    caja.textContent = 'Cargando…';
+    llamarApi('salidaDeCaja', {
+      desde: document.getElementById('cajaDesde').value,
+      hasta: document.getElementById('cajaHasta').value
+    }).then(function (r) {
+      if (!r.ok) { caja.innerHTML = '<p class="error">' + escaparHtml(r.detalle || r.error) + '</p>'; return; }
+      pintarSalidaCaja(r.datos);
+    });
+  }
+
+  function pintarSalidaCaja(d) {
+    var caja = document.getElementById('contenidoSalidaCaja');
+    if (d.cantidad === 0) {
+      caja.innerHTML = '<p class="placeholder">No salió plata en ese período.</p>';
+      return;
+    }
+    var html = '<div class="tarjetas-inicio">';
+    Object.keys(d.total_por_moneda).forEach(function (m) {
+      html += '<div class="tarjeta tarjeta-numero"><div class="numero" style="color:var(--accion)">' +
+        escaparHtml(m) + ' ' + formatearNumeroMoneda(d.total_por_moneda[m]) + '</div><div class="etiqueta">Total que salió</div></div>';
+    });
+    html += '<div class="tarjeta tarjeta-numero"><div class="numero">' + formatearNumeroMoneda(d.total_por_tipo.Proveedor) + '</div><div class="etiqueta">A proveedores</div></div>';
+    html += '<div class="tarjeta tarjeta-numero"><div class="numero">' + formatearNumeroMoneda(d.total_por_tipo.Personal) + '</div><div class="etiqueta">Al personal</div></div>';
+    html += '</div>';
+
+    html += '<p class="placeholder">' + d.cantidad + ' movimiento(s).</p>';
+    html += '<table><tr><th>Fecha</th><th>Tipo</th><th>A quién</th><th>Concepto</th><th>Referencia</th><th>Medio</th><th>Monto</th></tr>' +
+      d.movimientos.map(function (m) {
+        return '<tr><td>' + formatearSoloFecha(m.fecha) + '</td>' +
+          '<td>' + (m.tipo === 'Personal' ? '<span class="pill-honorarios" style="margin-left:0">Personal</span>' : '<span class="pill">Proveedor</span>') + '</td>' +
+          '<td>' + escaparHtml(m.destinatario) + '</td>' +
+          '<td>' + escaparHtml(m.concepto) + '</td>' +
+          '<td>' + escaparHtml(m.referencia) + '</td>' +
+          '<td>' + escaparHtml(m.medio_pago) + '</td>' +
+          '<td>' + escaparHtml(m.moneda) + ' ' + formatearNumeroMoneda(m.monto) + '</td></tr>';
+      }).join('') + '</table>';
+    caja.innerHTML = html;
+  }
+
   function pintarTablaCompras() {
     var contenedor = document.getElementById('tablaCompras');
-    if (estado.compras.length === 0) { contenedor.innerHTML = '<p class="placeholder">Sin gastos todavía.</p>'; return; }
+    var resumen = document.getElementById('resumenFiltroGastos');
+    if (estado.compras.length === 0) {
+      contenedor.innerHTML = '<p class="placeholder">Sin gastos todavía.</p>';
+      resumen.textContent = '';
+      return;
+    }
+    var desde = document.getElementById('filtroGastoDesde').value;
+    var hasta = document.getElementById('filtroGastoHasta').value;
+    var campo = document.getElementById('filtroGastoCampo').value;
+    var visibles = estado.compras.filter(function (c) { return gastoEntraEnFiltro(c, desde, hasta, campo); });
+
+    var totalPeriodo = visibles.reduce(function (s, c) {
+      return esVerdadero(c.anulado) ? s : s + (Number(c.total) || 0);
+    }, 0);
+    var pagadoPeriodo = visibles.reduce(function (s, c) {
+      return esVerdadero(c.anulado) ? s : s + (Number(c.pagado) || 0);
+    }, 0);
+    resumen.innerHTML = (desde || hasta)
+      ? 'Mostrando <strong>' + visibles.length + '</strong> de ' + estado.compras.length + ' gastos por ' +
+        (campo === 'gasto' ? 'fecha del gasto' : 'fecha de pago') + ' — total ' + formatearNumeroMoneda(totalPeriodo) +
+        ', pagado ' + formatearNumeroMoneda(pagadoPeriodo)
+      : 'Mostrando los ' + estado.compras.length + ' gastos — total ' + formatearNumeroMoneda(totalPeriodo) +
+        ', pagado ' + formatearNumeroMoneda(pagadoPeriodo);
+
+    if (visibles.length === 0) {
+      contenedor.innerHTML = '<p class="placeholder">Ningún gasto en ese período.' +
+        (campo === 'pago' ? ' Ojo: los que todavía no se pagaron no tienen fecha de pago — probá con "Fecha del gasto".' : '') + '</p>';
+      return;
+    }
     var puedeAnular = estado.permisos.puede_anular === 'Sí';
     contenedor.innerHTML = '<table><tr><th>Fecha</th><th>Proveedor</th><th>Categoría</th><th>Total</th><th>Saldo</th><th>Estado</th><th></th></tr>' +
-      estado.compras.slice().reverse().map(function (c) {
+      visibles.slice().reverse().map(function (c) {
         var acciones = '';
         if (esVerdadero(c.anulado)) {
           acciones = '<span class="pill">Anulado</span>';
@@ -4144,6 +4382,7 @@
           if (!r.ok) { document.getElementById('errorLiquidar').textContent = r.detalle || r.error; return; }
           cargarPendientesPersona();
           cargarPagosPersonal();
+          avisarGuardado('Liquidación ' + r.datos.id_pago + ' registrada por ' + formatearNumeroMoneda(r.datos.neto) + '.');
         });
       });
     }
@@ -4165,6 +4404,7 @@
       document.getElementById('pagoLibrePeriodo').value = '';
       cargarPendientesPersona();
       cargarPagosPersonal();
+      avisarGuardado('Pago registrado.');
     });
   }
 
